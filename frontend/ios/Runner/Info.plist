@@ -66,5 +66,10 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Aasha uses your camera to recognize heritage sites and street art.</string>
+
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Aasha uses your location to identify nearby heritage sites and street art.</string>
 </dict>
 </plist>
