@@ -5,6 +5,15 @@ from app.extensions import db
 class MediaAsset(db.Model):
     __tablename__ = "media_asset"
 
+    __table_args__ = (
+        db.CheckConstraint(
+            "(heritage_site_id IS NOT NULL AND street_artwork_id IS NULL) "
+            "OR (heritage_site_id IS NULL AND street_artwork_id IS NOT NULL)",
+            name="check_media_asset_parent"
+        ),
+    )
+
+
     id = db.Column(
         db.Uuid,
         primary_key=True,

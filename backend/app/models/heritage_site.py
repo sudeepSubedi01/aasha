@@ -13,7 +13,8 @@ class HeritageSite(db.Model):
 
     recognition_id = db.Column(
         db.String,
-        nullable=False
+        nullable=False,
+        unique=True
     )
 
     name = db.Column(

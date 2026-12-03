@@ -1,6 +1,7 @@
 import uuid
 
 from app.extensions import db
+from sqlalchemy.dialects.postgresql import JSONB
 
 class StreetArtwork(db.Model):
 
@@ -23,7 +24,7 @@ class StreetArtwork(db.Model):
     intended_message = db.Column(db.Text)
     cultural_context = db.Column(db.Text)
 
-    artist_contact = db.Column(db.JSON)
+    artist_contact = db.Column(JSONB)
 
     city = db.Column(db.String)
     country = db.Column(db.String)
