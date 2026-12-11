@@ -2,38 +2,50 @@
 
 The backend of **Aasha** is built using Flask (Python) and provides REST APIs for the Flutter mobile application.
 
-It handles application business logic, database operations, authentication, and communication with external services such as Amazon S3 and Amazon Cognito.
+It manages application data, database operations, and communication between the mobile application and the PostgreSQL database. The backend is designed to support cultural heritage sites, street artworks, multimedia assets, and user information.
 
 ## 1. Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| Python 3.12 | Backend programming language |
+| Python 3.13 | Backend programming language |
 | Flask | REST API framework |
 | Flask-SQLAlchemy | Object Relational Mapper (ORM) |
-| PostgreSQL 16 | Relational database |
+| PostgreSQL 17 | Relational database |
 | Psycopg 3 | PostgreSQL database adapter |
 | Flask-Migrate | Database schema migrations |
+| Alembic | Database migration engine |
 | python-dotenv | Environment variable management |
 | Flask-CORS | Cross-Origin Resource Sharing |
 | Gunicorn | Production WSGI server |
-| pytest | Backend testing |
+| pytest | Backend testing framework |
 
 ## 2. Project Structure
 
 ```text
 backend/
+│
 ├── app/
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── heritage_site.py
+│   │   ├── street_artwork.py
+│   │   ├── media_asset.py
+│   │   └── user.py
+│   │
+│   ├── routes/
+│   │   ├── __init__.py
+│   │   ├── health.py
+│   │   ├── heritage_sites.py
+│   │   ├── street_artworks.py
+│   │   ├── media_assets.py
+│   │   └── user_routes.py
+│   │
 │   ├── __init__.py
-│   ├── extensions.py
-│   ├── routes.py
-│   └── models.py
+│   ├── config.py
+│   └── extensions.py
 │
-├── tests/
-│
-├── .venv/
-├── .env
-├── .env.example
+├── openapi.yaml
 ├── requirements.txt
 ├── run.py
 └── README.md
@@ -41,36 +53,31 @@ backend/
 
 **Directory responsibilities:**
 
-- `app/`: Flask application, API routes, database models, and extensions.
-- `tests/`: Backend test cases.
-- `.venv/`: Isolated Python environment (not committed to Git).
-- `.env`: Local environment variables and credentials (not committed to Git).
-- `.env.example`: Example environment configuration without secrets.
+- `app/`: Main Flask application package.
+- `app/models/`: SQLAlchemy database models representing application entities.
+- `app/routes/`: Flask blueprints containing REST API endpoints.
+- `config.py`: Application configuration and database settings.
+- `extensions.py`: Initialization of Flask extensions such as SQLAlchemy and Flask-Migrate.
+- `__init__.py`: Application factory and blueprint registration.
+- `openapi.yaml`: API specification.
 - `requirements.txt`: Python dependencies.
 - `run.py`: Local development entry point.
-
-Database migration files will be maintained separately under `database/migrations/` at the repository root.
 
 ## 3. Prerequisites
 
 The following software is required:
 
 - Ubuntu 24.04 LTS or compatible Linux distribution
-- Python 3.12 or later
+- Python 3.13 or compatible version
 - pip
-- PostgreSQL 16 or compatible version
+- PostgreSQL 17 or compatible version
 - Git
 
-Check your Python installation:
+Check your installations:
 
 ```bash
 python3 --version
 pip3 --version
-```
-
-Check PostgreSQL:
-
-```bash
 psql --version
 ```
 
@@ -97,7 +104,7 @@ pg_lsclusters
 
 ### Create the application database
 
-Open the PostgreSQL shell:
+For a fresh development environment, open the PostgreSQL shell:
 
 ```bash
 sudo -u postgres psql
@@ -106,13 +113,13 @@ sudo -u postgres psql
 Create a dedicated database user:
 
 ```sql
-CREATE USER aasha_user WITH PASSWORD 'YOUR_STRONG_PASSWORD';
+CREATE USER aasha_admin WITH PASSWORD 'YOUR_STRONG_PASSWORD';
 ```
 
 Create the database:
 
 ```sql
-CREATE DATABASE aasha_db OWNER aasha_user;
+CREATE DATABASE aasha_db OWNER aasha_admin;
 ```
 
 Exit PostgreSQL:
@@ -124,16 +131,18 @@ Exit PostgreSQL:
 Test the connection:
 
 ```bash
-psql -h localhost -U aasha_user -d aasha_db
+psql -h localhost -U aasha_admin -d aasha_db
 ```
 
 Enter the password when prompted.
 
-**Security note:** Never use the PostgreSQL `postgres` superuser account for application database connections.
+**Note:** The current development environment uses the existing `cbr_heritage` database. A separate `aasha_db` database can be configured when establishing an independent database environment.
+
+Never use the PostgreSQL `postgres` superuser account for application database connections.
 
 ## 5. Backend Environment Setup
 
-Clone the repository and navigate to the backend directory:
+Clone the repository:
 
 ```bash
 git clone <REPOSITORY_URL>
@@ -146,18 +155,18 @@ cd aasha/backend
 python3 -m venv .venv
 ```
 
-Activate the virtual environment.
-
-For Fish shell:
-
-```fish
-source .venv/bin/activate.fish
-```
+Activate the environment.
 
 For Bash:
 
 ```bash
 source .venv/bin/activate
+```
+
+For Fish shell:
+
+```fish
+source .venv/bin/activate.fish
 ```
 
 Verify the environment:
@@ -178,13 +187,27 @@ pip install -r requirements.txt
 
 ## 6. Environment Variables
 
-Copy the example when setting up a new environment:
+The backend uses environment variables to configure its database connection.
 
-```bash
-cp .env.example .env
+Create a `.env` file in the backend directory.
+
+Example configuration:
+
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=aasha_db
+DB_USER=aasha_admin
+DB_PASSWORD=your_password
 ```
 
-Then update the values in `.env`.
+Update the values according to your PostgreSQL configuration.
+
+**Security guidelines:**
+
+- Never commit `.env` to Git.
+- Never expose database passwords or credentials.
+- Use `.env.example` to document the required variables without including secrets.
 
 ## 7. Running the Backend
 
@@ -196,76 +219,86 @@ Start the development server:
 python run.py
 ```
 
-The Flask development server will run at:
+The Flask development server will be available at:
 
 ```text
 http://127.0.0.1:5000
 ```
 
-The server can be stopped using `Ctrl+C`.
+Stop the server using `Ctrl+C`.
 
-## 8. API Health Checks
+## 8. API Endpoints
 
-The backend currently provides two health-check endpoints.
+The backend currently provides REST API endpoints for the following resources.
 
-### Application health
+### Health Check
 
-**Endpoint:**
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Check application and database connectivity |
 
-```http
-GET /api/health
-```
-
-Test using curl:
+Test using cURL:
 
 ```bash
 curl http://127.0.0.1:5000/api/health
 ```
 
-Expected response:
+### Heritage Sites
 
-```json
-{
-  "message": "Aasha backend is running",
-  "status": "healthy"
-}
-```
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/heritage-sites` | Retrieve all heritage sites |
+| GET | `/api/heritage-sites/<id>` | Retrieve a heritage site by ID |
+| POST | `/api/heritage-sites` | Create a heritage site |
+| PUT | `/api/heritage-sites/<id>` | Update a heritage site |
+| DELETE | `/api/heritage-sites/<id>` | Delete a heritage site |
 
-### Database health
+### Street Artworks
 
-**Endpoint:**
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/street-artworks` | Retrieve all street artworks |
+| GET | `/api/street-artworks/<id>` | Retrieve a street artwork by ID |
+| POST | `/api/street-artworks` | Create a street artwork |
+| PUT | `/api/street-artworks/<id>` | Update a street artwork |
+| DELETE | `/api/street-artworks/<id>` | Delete a street artwork |
 
-```http
-GET /api/db-health
-```
+### Media Assets
 
-Test using curl:
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/media-assets` | Retrieve all media assets |
+| GET | `/api/media-assets/<id>` | Retrieve a media asset by ID |
+| POST | `/api/media-assets` | Create a media asset |
+| PUT | `/api/media-assets/<id>` | Update a media asset |
+| DELETE | `/api/media-assets/<id>` | Delete a media asset |
 
-```bash
-curl http://127.0.0.1:5000/api/db-health
-```
+### Users
 
-Expected response:
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/users` | Retrieve all users |
+| GET | `/api/users/<id>` | Retrieve a user by ID |
+| POST | `/api/users` | Create a user |
+| PUT | `/api/users/<id>` | Update a user |
+| DELETE | `/api/users/<id>` | Delete a user |
 
-```json
-{
-  "database": "connected",
-  "status": "healthy"
-}
-```
+The endpoints above describe the intended CRUD operations. Refer to the actual route implementations and `openapi.yaml` for the current request and response formats.
 
 ## 9. Database Migrations
 
-Aasha uses Flask-Migrate (Alembic) to manage database schema changes.
+Aasha uses Flask-Migrate and Alembic to manage database schema changes.
 
-Migration files will be maintained in:
+Migration setup and initialization are part of the upcoming database management work.
+
+The planned migration structure is:
 
 ```text
 database/
 └── migrations/
 ```
 
-The migration commands should be executed from the `backend/` directory with the virtual environment activated.
+Once migration configuration has been verified, the following commands can be used from the backend directory:
 
 Initialize migrations (only once):
 
@@ -273,7 +306,7 @@ Initialize migrations (only once):
 flask db init --directory ../database/migrations
 ```
 
-Generate a migration after changing database models:
+Generate a migration:
 
 ```bash
 flask db migrate --directory ../database/migrations -m "Describe schema changes"
@@ -291,7 +324,7 @@ Check migration history:
 flask db history --directory ../database/migrations
 ```
 
-**Important:** Do not initialize migrations again if the migration directory already exists. Commit migration files to Git so that all developers share the same database schema history.
+**Important:** Do not initialize migrations again if the migration directory already exists. Commit migration files to Git so developers share the same schema history.
 
 ## 10. Development Guidelines
 
@@ -299,9 +332,9 @@ flask db history --directory ../database/migrations
 - Store credentials and configuration in `.env`.
 - Never commit `.env`, passwords, API keys, or AWS credentials.
 - Use `.env.example` to document required environment variables.
-- Use SQLAlchemy models instead of writing database operations directly into API routes.
+- Use SQLAlchemy models for database operations.
+- Keep API routes organized using Flask blueprints.
 - Use Flask-Migrate for database schema changes.
-- Keep API routes organized and maintainable.
 - Write tests for new API endpoints and backend functionality.
 - Do not connect the Flutter application directly to PostgreSQL. All database access must go through the Flask REST API.
 
@@ -327,13 +360,15 @@ pip install -r requirements.txt
 
 ## 12. Running Tests
 
-Run the backend test suite using:
+The backend testing framework is pytest.
+
+Run the test suite using:
 
 ```bash
 pytest
 ```
 
-Test files should be placed inside the `tests/` directory.
+Test files and test configurations will be organized as the testing implementation progresses.
 
 ## 13. Production Deployment
 
@@ -345,7 +380,7 @@ The production backend is intended to use:
 - PostgreSQL as the database
 - AWS EC2 for hosting
 
-Production deployment configuration will be documented separately as the deployment setup is implemented.
+Authentication, external integrations such as Amazon S3 and Amazon Cognito, and production deployment configurations will be documented as these features are implemented.
 
 ---
 

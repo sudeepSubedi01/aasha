@@ -1,0 +1,299 @@
+
+openapi: 3.0.3
+
+info:
+  title: CBR Heritage API
+  description: >
+    REST API for the CBR Heritage mobile application.
+    Provides heritage site and street artwork information,
+    user profiles, and temporary access to private S3 media.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5000
+    description: Local development
+  - url: https://api.example.com
+    description: Production placeholder - replace before deployment
+
+tags:
+  - name: Health
+  - name: Users
+  - name: Heritage Sites
+  - name: Street Artworks
+
+paths:
+
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Check backend health
+      security: []
+      responses:
+        "200":
+          description: Backend is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+
+  /api/v1/users/me:
+    get:
+      tags:
+        - Users
+      summary: Get authenticated user profile
+      security:
+        - CognitoJWT: []
+      responses:
+        "200":
+          description: User profile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/sites/{recognition_id}:
+    get:
+      tags:
+        - Heritage Sites
+      summary: Get heritage site details
+      security:
+        - CognitoJWT: []
+      parameters:
+        - name: recognition_id
+          in: path
+          required: true
+          description: ID returned by the on-device AI model
+          schema:
+            type: string
+          example: SITE_001
+      responses:
+        "200":
+          description: Heritage site and media details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeritageSite"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/artworks/{recognition_id}:
+    get:
+      tags:
+        - Street Artworks
+      summary: Get street artwork details
+      security:
+        - CognitoJWT: []
+      parameters:
+        - name: recognition_id
+          in: path
+          required: true
+          description: ID returned by the on-device AI model
+          schema:
+            type: string
+          example: ART_001
+      responses:
+        "200":
+          description: Artwork and media details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StreetArtwork"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+
+  securitySchemes:
+    CognitoJWT:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Amazon Cognito access token
+
+  schemas:
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        preferred_language:
+          type: string
+          nullable: true
+          example: en
+
+    Location:
+      type: object
+      properties:
+        city:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        address:
+          type: string
+          nullable: true
+
+    MediaAsset:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        media_type:
+          type: string
+          example: image
+        media_category:
+          type: string
+          nullable: true
+        caption:
+          type: string
+          nullable: true
+        credit:
+          type: string
+          nullable: true
+        url:
+          type: string
+          format: uri
+          description: Temporary pre-signed S3 URL
+        expires_at:
+          type: string
+          format: date-time
+          description: Expiration time of the pre-signed URL
+
+    HeritageSite:
+      type: object
+      properties:
+        recognition_id:
+          type: string
+          example: SITE_001
+        name:
+          type: string
+        short_description:
+          type: string
+          nullable: true
+        historical_background:
+          type: string
+          nullable: true
+        cultural_significance:
+          type: string
+          nullable: true
+        architectural_overview:
+          type: string
+          nullable: true
+        visitor_information:
+          type: string
+          nullable: true
+        location:
+          $ref: "#/components/schemas/Location"
+        media:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaAsset"
+
+    StreetArtwork:
+      type: object
+      properties:
+        recognition_id:
+          type: string
+          example: ART_001
+        title:
+          type: string
+        short_description:
+          type: string
+          nullable: true
+        artist_name:
+          type: string
+          nullable: true
+        artist_bio:
+          type: string
+          nullable: true
+        story_behind_artwork:
+          type: string
+          nullable: true
+        inspiration:
+          type: string
+          nullable: true
+        intended_message:
+          type: string
+          nullable: true
+        cultural_context:
+          type: string
+          nullable: true
+        location:
+          $ref: "#/components/schemas/Location"
+        created_year:
+          type: integer
+          nullable: true
+        media:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaAsset"
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: NOT_FOUND
+            message:
+              type: string
+              example: Requested resource was not found
+
+  responses:
+
+    Unauthorized:
+      description: Missing, expired or invalid Cognito access token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    NotFound:
+      description: Requested user, site or artwork not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
