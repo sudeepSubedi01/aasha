@@ -1,0 +1,12 @@
+filename,path,actual,predicted,confidence,correct
+IMG_7767.JPG,data/raw/chyasin_dega/IMG_7767.JPG,chyasin_dega,krishna_mandir,0.4165,False
+20261205_135554.heic,data/raw/hari_shankar_temple/20261205_135554.heic,hari_shankar_temple,vishwanath_mandir,0.5788,False
+IMG_7818.JPG,data/raw/hari_shankar_temple/IMG_7818.JPG,hari_shankar_temple,char_narayan_mandir,0.8238,False
+IMG_7719.JPG,data/raw/char_narayan_mandir/IMG_7719.JPG,char_narayan_mandir,bhimsen_mandir,0.5493,False
+IMG_7827.JPG,data/raw/hari_shankar_temple/IMG_7827.JPG,hari_shankar_temple,bhimsen_mandir,0.7775,False
+IMG_7615.JPG,data/raw/krishna_mandir/IMG_7615.JPG,krishna_mandir,char_narayan_mandir,0.4366,False
+IMG_7647.JPG,data/raw/krishna_mandir/IMG_7647.JPG,krishna_mandir,char_narayan_mandir,0.7911,False
+IMG_6071.HEIC,data/raw/hari_shankar_temple/IMG_6071.HEIC,hari_shankar_temple,vishwanath_mandir,0.4662,False
+IMG_7795.JPG,data/raw/chyasin_dega/IMG_7795.JPG,chyasin_dega,krishna_mandir,0.6676,False
+20261205_134813.heic,data/raw/hari_shankar_temple/20261205_134813.heic,hari_shankar_temple,vishwanath_mandir,0.3842,False
+20261205_134810.heic,data/raw/hari_shankar_temple/20261205_134810.heic,hari_shankar_temple,vishwanath_mandir,0.4522,False
