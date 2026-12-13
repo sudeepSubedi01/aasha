@@ -45,9 +45,8 @@ backend/
 │   ├── config.py
 │   └── extensions.py
 │
-├── openapi.yaml
 ├── requirements.txt
-├── run.py
+├── app.py
 └── README.md
 ```
 
