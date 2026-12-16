@@ -1,24 +1,25 @@
 
 import 'package:flutter/material.dart';
 
+import '../../models/recognition_model.dart';
+import '../../models/cultural_object_model.dart';
+
 class RecognitionSheet extends StatelessWidget {
-  final Map<String, String>? result;
+  final RecognitionModel? recognition;
+  final CulturalObject? heritage;
+  final String? error;
+  final bool isLoading;
 
   const RecognitionSheet({
     super.key,
-    this.result,
+    required this.recognition,
+    required this.heritage,
+    required this.error,
+    this.isLoading = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final name = result?['name'] ?? 'Discover a place';
-    final location = result?['location'] ?? 'Kathmandu Valley, Nepal';
-
-    final description = result?['description'] ??
-        'Discover the stories behind the monuments, architecture, '
-        'and street art around you. Explore the history and cultural '
-        'significance of places through community-based storytelling.';
-
     return DraggableScrollableSheet(
       initialChildSize: 0.13,
       minChildSize: 0.13,
@@ -30,153 +31,325 @@ class RecognitionSheet extends StatelessWidget {
           decoration: const BoxDecoration(
             color: Color(0xFF171717),
             borderRadius: BorderRadius.vertical(
-              top: Radius.circular(28),
+              top: Radius.circular(26),
             ),
           ),
           child: ListView(
             controller: scrollController,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
             children: [
-              const SizedBox(height: 12),
-
-              // DRAG HANDLE
+              // Drag handle
               Center(
                 child: Container(
-                  width: 40,
+                  width: 42,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade600,
+                    color: Colors.white38,
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
 
-              // PLACE NAME
-              Text(
-                name,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              // LOCATION
+              // Header
               Row(
                 children: [
-                  Icon(
-                    Icons.location_on,
-                    size: 16,
-                    color: Colors.grey.shade400,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
+                  const Expanded(
                     child: Text(
-                      location,
+                      'Discover',
                       style: TextStyle(
-                        color: Colors.grey.shade400,
+                        color: Colors.white70,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
+                  if (recognition != null)
+                    _ConfidenceBadge(
+                      confidence: recognition!.confidencePercentage,
+                    ),
                 ],
               ),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 10),
 
-              // INTRODUCTION
-              const Text(
-                'Discover this place',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
+              // Heritage title
               Text(
-                description,
+                heritage?.name ??
+                    recognition?.displayName ??
+                    'Discover a place',
                 style: const TextStyle(
-                  fontSize: 16,
-                  height: 1.6,
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // HISTORY
-              const Text(
-                'History & cultural significance',
-                style: TextStyle(
-                  fontSize: 19,
+                  color: Colors.white,
+                  fontSize: 25,
                   fontWeight: FontWeight.bold,
                 ),
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
-              const Text(
-                'Every heritage site has a story. Learn about its '
-                'historical background, cultural importance, and '
-                'the people who have preserved its legacy.',
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.6,
+              // Location
+              if (heritage != null)
+                _LocationInfo(
+                  address: heritage!.address,
+                  location: heritage!.location,
                 ),
-              ),
 
-              const SizedBox(height: 28),
-
-              // ARCHITECTURE
-              const Text(
-                'Architecture',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
+              if (recognition == null) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'Point your camera at a heritage structure and '
+                  'capture a photo to discover its story.',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
                 ),
-              ),
+              ],
 
-              const SizedBox(height: 12),
-
-              const Text(
-                'Explore the architectural style, materials, '
-                'craftsmanship, and distinctive features of this place.',
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.6,
+              // Loading state
+              if (isLoading && recognition != null) ...[
+                const SizedBox(height: 20),
+                const LinearProgressIndicator(
+                  color: Color(0xFFC58B45),
+                  backgroundColor: Colors.white12,
                 ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // COMMUNITY STORIES
-              const Text(
-                'Community stories',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
+                const SizedBox(height: 10),
+                const Text(
+                  'Loading heritage information...',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                  ),
                 ),
-              ),
+              ],
 
-              const SizedBox(height: 12),
-
-              const Text(
-                'Discover the memories, experiences, and perspectives '
-                'of the local community.',
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.6,
+              // Backend error
+              if (error != null) ...[
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.red.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.info_outline,
+                        color: Colors.orangeAccent,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Recognition succeeded, but heritage '
+                          'information could not be loaded.\n$error',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
 
-              const SizedBox(height: 40),
+              // Backend content
+              if (heritage != null) ...[
+                if (_hasText(heritage!.shortDescription))
+                  _InfoSection(
+                    title: 'About this place',
+                    content: heritage!.shortDescription!,
+                    icon: Icons.info_outline,
+                  ),
+
+                if (_hasText(heritage!.historicalBackground))
+                  _InfoSection(
+                    title: 'Historical background',
+                    content: heritage!.historicalBackground!,
+                    icon: Icons.history,
+                  ),
+
+                if (_hasText(heritage!.culturalSignificance))
+                  _InfoSection(
+                    title: 'Cultural significance',
+                    content: heritage!.culturalSignificance!,
+                    icon: Icons.account_balance,
+                  ),
+
+                if (_hasText(heritage!.architecturalOverview))
+                  _InfoSection(
+                    title: 'Architecture',
+                    content: heritage!.architecturalOverview!,
+                    icon: Icons.architecture,
+                  ),
+
+                if (_hasText(heritage!.visitorInformation))
+                  _InfoSection(
+                    title: 'Visitor information',
+                    content: heritage!.visitorInformation!,
+                    icon: Icons.explore_outlined,
+                  ),
+
+                if (_hasText(heritage!.address) ||
+                    _hasText(heritage!.location))
+                  _InfoSection(
+                    title: 'Location',
+                    content: [
+                      if (_hasText(heritage!.address))
+                        heritage!.address!,
+                      if (_hasText(heritage!.location))
+                        heritage!.location,
+                    ].join('\n'),
+                    icon: Icons.location_on_outlined,
+                  ),
+              ],
             ],
           ),
         );
       },
+    );
+  }
+
+  static bool _hasText(String? value) =>
+      value != null && value.trim().isNotEmpty;
+}
+
+class _ConfidenceBadge extends StatelessWidget {
+  final String confidence;
+
+  const _ConfidenceBadge({
+    required this.confidence,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 11,
+        vertical: 7,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFFC58B45).withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.verified_outlined,
+            color: Color(0xFFC58B45),
+            size: 16,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            confidence,
+            style: const TextStyle(
+              color: Color(0xFFE2B778),
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LocationInfo extends StatelessWidget {
+  final String? address;
+  final String location;
+
+  const _LocationInfo({
+    required this.address,
+    required this.location,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = [
+      if (address != null && address!.trim().isNotEmpty) address!,
+      if (location.isNotEmpty) location,
+    ];
+
+    if (parts.isEmpty) return const SizedBox.shrink();
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(
+          Icons.location_on_outlined,
+          color: Color(0xFFC58B45),
+          size: 17,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            parts.join(' • '),
+            style: const TextStyle(
+              color: Colors.white60,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InfoSection extends StatelessWidget {
+  final String title;
+  final String content;
+  final IconData icon;
+
+  const _InfoSection({
+    required this.title,
+    required this.content,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                icon,
+                color: const Color(0xFFC58B45),
+                size: 19,
+              ),
+              const SizedBox(width: 9),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            content,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 14,
+              height: 1.6,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

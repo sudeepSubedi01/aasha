@@ -1,8 +1,14 @@
-
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:file_saver/file_saver.dart';
+
+import '../models/recognition_model.dart';
+import '../services/recognition_service.dart';
+import '../models/cultural_object_model.dart';
+import '../services/heritage_service.dart';
+
+import 'dart:typed_data';
 
 import '../discovery/widgets/recognition_sheet.dart';
 
@@ -15,14 +21,20 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   CameraController? _cameraController;
+  final RecognitionService _recognitionService = RecognitionService();
 
   bool _isCameraReady = false;
   bool _isProcessing = false;
   bool _cameraError = false;
+  Uint8List? _capturedImage;
 
   String _locationText = 'Getting location...';
 
-  Map<String, String>? _recognitionResult;
+  final HeritageService _heritageService = HeritageService();
+
+  RecognitionModel? _recognitionResult;
+  CulturalObject? _heritageResult;
+  String? _heritageError;
 
   @override
   void initState() {
@@ -66,8 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // LOCATION
   Future<void> _getUserLocation() async {
     try {
-      bool serviceEnabled =
-          await Geolocator.isLocationServiceEnabled();
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
       if (!serviceEnabled) {
         if (!mounted) return;
@@ -75,8 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
-      LocationPermission permission =
-          await Geolocator.checkPermission();
+      LocationPermission permission = await Geolocator.checkPermission();
 
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -111,12 +121,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // CAPTURE AND SAVE PHOTO
+
   Future<void> _capturePhoto() async {
     if (!_isCameraReady || _isProcessing) return;
+    _capturedImage = null;
 
     setState(() {
       _isProcessing = true;
       _recognitionResult = null;
+      _heritageResult = null;
+      _heritageError = null;
+      _capturedImage = null;
     });
 
     try {
@@ -124,10 +139,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
       debugPrint('Captured image: ${image.path}');
 
-      // Read the captured image as bytes.
       final imageBytes = await image.readAsBytes();
+      if (!mounted) return;
 
-      // Save the image locally / download in browser.
+      setState(() {
+        _capturedImage = imageBytes;
+      });
+
+      // Keep your existing image-saving functionality.
       await FileSaver.instance.saveFile(
         name: 'aasha_${DateTime.now().millisecondsSinceEpoch}',
         bytes: imageBytes,
@@ -137,44 +156,80 @@ class _HomeScreenState extends State<HomeScreen> {
 
       debugPrint('Image saved successfully');
 
-      // TODO: Send imageBytes to the ML backend.
-      // For now, simulate recognition.
-      await Future.delayed(const Duration(seconds: 2));
+      // EXISTING ONNX RECOGNITION: unchanged.
+      final RecognitionModel prediction = await _recognitionService.recognize(
+        imageBytes,
+      );
+
+      debugPrint('Recognized temple: ${prediction.label}');
+      debugPrint('Confidence: ${prediction.confidencePercentage}');
 
       if (!mounted) return;
 
+      // Immediately retain the ML prediction and confidence.
       setState(() {
-        _recognitionResult = {
-          'name': 'Krishna Mandir',
-          'location': 'Patan Durbar Square, Lalitpur',
-          'description':
-              'A remarkable stone temple dedicated to Lord Krishna, '
-              'known for its distinctive architecture and intricate carvings.',
-        };
-
-        _isProcessing = false;
+        _recognitionResult = prediction;
       });
+
+      // NEW: Fetch the matching heritage record from the backend.
+      try {
+        final heritage = await _heritageService.getHeritageByRecognitionId(
+          prediction.label,
+        );
+
+        if (!mounted) return;
+
+        setState(() {
+          _heritageResult = heritage;
+        });
+
+        debugPrint('Heritage data loaded: ${heritage.name}');
+      } catch (e) {
+        debugPrint('Heritage API error: $e');
+
+        if (!mounted) return;
+
+        setState(() {
+          _heritageError = e.toString();
+        });
+      }
     } catch (e) {
-      debugPrint('Capture or save error: $e');
+      debugPrint('Capture or recognition error: $e');
 
       if (!mounted) return;
-
-      setState(() {
-        _isProcessing = false;
-      });
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Unable to capture or save the photo.'),
+          content: Text('Unable to capture or recognize the image.'),
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+        });
+      }
     }
   }
 
   @override
   void dispose() {
     _cameraController?.dispose();
+    _recognitionService.dispose();
+    _heritageService.dispose();
     super.dispose();
+  }
+
+  void _resetCamera() {
+    if (!mounted) return;
+
+    setState(() {
+      _capturedImage = null;
+      _recognitionResult = null;
+      _heritageResult = null;
+      _heritageError = null;
+      _isProcessing = false;
+    });
   }
 
   @override
@@ -183,18 +238,26 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Stack(
         children: [
           // CAMERA PREVIEW
-          if (_isCameraReady && _cameraController != null)
+          // CAMERA PREVIEW - PRESERVE ASPECT RATIO
+          if (_capturedImage != null)
             SizedBox.expand(
-              child: CameraPreview(_cameraController!),
+              child: Image.memory(_capturedImage!, fit: BoxFit.cover),
+            )
+          else if (_isCameraReady && _cameraController != null)
+            SizedBox.expand(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: _cameraController!.value.previewSize!.height,
+                  height: _cameraController!.value.previewSize!.width,
+                  child: CameraPreview(_cameraController!),
+                ),
+              ),
             )
           else if (_cameraError)
-            const Center(
-              child: Text('Unable to access camera'),
-            )
+            const Center(child: Text('Unable to access camera'))
           else
-            const Center(
-              child: CircularProgressIndicator(),
-            ),
+            const Center(child: CircularProgressIndicator()),
 
           // LOCATION INDICATOR
           SafeArea(
@@ -214,10 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.location_on,
-                        size: 16,
-                      ),
+                      const Icon(Icons.location_on, size: 16),
                       const SizedBox(width: 6),
                       Text(_locationText),
                     ],
@@ -246,42 +306,71 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-          // CAPTURE BUTTON
-          Positioned(
-            bottom: 180,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: GestureDetector(
-                onTap: _capturePhoto,
-                child: Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white,
-                      width: 4,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
+          // CAMERA CAPTURE / RESET BUTTON
+          if (_capturedImage == null)
+            Positioned(
+              bottom: 180,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: GestureDetector(
+                  onTap: _isProcessing ? null : _capturePhoto,
+                  child: Opacity(
+                    opacity: _isProcessing ? 0.5 : 1.0,
                     child: Container(
-                      decoration: const BoxDecoration(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white,
+                        border: Border.all(color: Colors.white, width: 4),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
+            )
+          else if (!_isProcessing)
+            Positioned(
+              bottom: 180,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: GestureDetector(
+                  onTap: _resetCamera,
+                  child: Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFFC58B45),
+                      border: Border.all(color: Colors.white, width: 3),
+                    ),
+                    child: const Icon(
+                      Icons.refresh,
+                      color: Colors.white,
+                      size: 36,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
 
           // DISCOVERY PANEL
           Positioned.fill(
             child: RecognitionSheet(
-              result: _recognitionResult,
+              recognition: _recognitionResult,
+              heritage: _heritageResult,
+              error: _heritageError,
+              isLoading: _isProcessing,
             ),
           ),
         ],

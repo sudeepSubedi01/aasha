@@ -38,6 +38,10 @@ dependencies:
   camera: ^0.12.2
   geolocator: ^14.1.2
   file_saver: ^0.7.0
+  flutter_onnxruntime: ^1.10.0
+  image: ^4.13.1
+  http: ^1.7.0
+  flutter_dotenv: ^6.0.2
 
 dev_dependencies:
   flutter_test:
@@ -65,7 +69,12 @@ flutter:
   # assets:
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
-
+  assets:
+    - assets/models/temple_classifier.onnx
+    - assets/models/class_names.json
+    - assets/models/model_info.json
+    - .env
+    - assets/models/
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 
